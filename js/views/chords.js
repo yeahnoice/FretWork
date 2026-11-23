@@ -5,13 +5,14 @@ import { audio, playChord, playNote } from '../audio.js';
 import {
   PROGRESSIONS, GROUPS, parseChords, keyChords, pretty, chordLoop, playOneChord, COLOURS, colourize,
 } from '../progressions.js';
-import { neckPositions, findGrip, chordBox } from '../chords.js';
+import { neckPositions, findGrip, chordBox, findUpperGrip, altQuality, altSuffix } from '../chords.js';
 import { TUNINGS, gripIn } from '../tunings.js';
 import { chordCharts } from './charts.js';
 import {
   state, save, $, h, more, toggle, segmented, isVertical, nav, keyLabel,
   setPlayer, stopPlayer, setSource, logActivity, logView,
 } from '../core.js';
+import { fill, add } from '../core.js';
 
 const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const randomKey = () => KEYS[Math.floor(Math.random() * 12)].pc;
@@ -40,7 +41,7 @@ export function renderProgs() {
   const navSeg = segmented([['key', 'Key'], ['library', 'Progressions'], ['trainer', 'Trainer'], ['tunings', 'Tunings']], st.view,
     (id) => { stopPlayer(); st.view = id; save(); renderProgs(); }, 'Section', true);
   const body = h('div', { style: 'margin-top:14px' });
-  v.replaceChildren(navSeg, body);
+  fill(v, navSeg, body);
   if (st.view === 'library') renderProgLibrary(body);
   else if (st.view === 'trainer') renderTrainer(body);
   else if (st.view === 'tunings') renderTunings(body);
@@ -100,7 +101,7 @@ function renderKeyChords(body) {
     : [h('p', {}, 'Upper-case numerals (I, IV, V) are major chords, lower-case (ii, iii, vi) are minor, and vii° is diminished.'),
       h('p', { class: 'muted' }, 'The I, IV and V are the three major chords of the key, and most songs lean on them. The vi is the relative minor: same notes as the I, but sadder.')];
 
-  body.append(
+  add(body, 
     h('section', { class: 'card' },
       h('div', { class: 'row spread' },
         h('h2', {}, `Chords of ${keyLabelFor(key, st.minor)}`),
@@ -130,7 +131,7 @@ function renderProgLibrary(body) {
     class: 'chip' + (st.group === g ? ' active' : ''), type: 'button', onclick: () => { st.group = g; save(); renderProgs(); },
   }, g)));
   const list = PROGRESSIONS.filter((p) => st.group === 'All' || p.group === st.group || (p.also || []).includes(st.group));
-  body.append(
+  add(body, 
     chips,
     h('p', { class: 'lede', style: 'margin-top:6px' }, `In the key of ${keyLabel()}. The numbers stay the same in every key; only the chord names change.`),
     h('div', { class: 'lick-list' }, list.map((p) => h('button', {
@@ -168,13 +169,13 @@ function renderProgDetail(body, prog) {
   function start() {
     // Play the grips from the chosen neck position, so it sounds like that part of the neck.
     const pos = positionsHere.find((p) => p.n === (st.shapePos || 1));
-    const voicings = chords.map((c) => { const g = gripFor(c, pos); return g ? g.midis : null; });
+    const voicings = chords.map((c) => { const { g } = shapeFor(c, pos); return g ? g.midis : null; });
     const loop = chordLoop({
       chords, getBpm: () => st.bpm[prog.id], onChord: (i) => { show(i); markShape(i); },
       voicings: voicings.every(Boolean) ? voicings : undefined,
     });
     setPlayer({
-      label, sub: `Position ${st.shapePos || 1} shapes`,
+      label, sub: `Position ${st.shapePos || 1} · ${st.shapeSet === 'alt' ? 'alternate' : 'standard'} shapes`,
       stop: () => { loop.stop(); boxes.forEach((b) => b.classList.remove('active')); markShape(-1); },
     });
     loop.start();
@@ -188,14 +189,25 @@ function renderProgDetail(body, prog) {
   const uniqueChords = [];
   chords.forEach((c) => { if (!uniqueChords.some((u) => u.name === c.name)) uniqueChords.push(c); });
   const shapeEls = [];
+  // Standard = full grips with the root in the bass. Alternate = compact grips on the top strings,
+  // with colour chords (sus, add9, maj9, m7, m11) swapped in.
+  function shapeFor(c, pos) {
+    if (st.shapeSet !== 'alt') return { g: gripFor(c, pos), name: c.name };
+    const plainQ = /^m(?!aj)/.test(c.quality) ? 'm' : c.quality === 'dim' ? 'dim' : c.quality === '' ? '' : c.quality;
+    for (const q of [altQuality(c, pos.n), plainQ]) {
+      const g = findUpperGrip(c.pc, q, pos.from, pos.to) || findUpperGrip(c.pc, q, Math.max(0, pos.from - 1), pos.to + 1);
+      if (g) return { g, name: c.root + altSuffix(q) };
+    }
+    return { g: gripFor(c, pos), name: c.name };
+  }
   function drawShapes() {
     const pos = positionsHere.find((p) => p.n === st.shapePos);
     shapeEls.length = 0;
     shapeGrid.replaceChildren(...uniqueChords.map((c) => {
-      const g = gripFor(c, pos);
+      const { g, name } = shapeFor(c, pos);
       const card = h('button', { class: 'shape-card', type: 'button', onclick: () => { if (g) playChord(g.midis, audio().currentTime, { gain: 0.5, length: 1.8 }); } },
         h('span', { class: 'numeral' }, pretty(c.roman)),
-        h('b', {}, pretty(c.name)),
+        h('b', {}, pretty(name)),
         g ? chordBox(g) : h('span', { class: 'muted small no-grip' }, 'No comfortable grip here. Try another position.'),
         g && g.plain ? h('span', { class: 'muted small' }, 'plain shape here') : null);
       shapeEls.push({ name: c.name, card });
@@ -218,7 +230,7 @@ function renderProgDetail(body, prog) {
       save(); nav.show(f.mode != null ? 'modes' : 'scales'); window.scrollTo(0, 0);
     } }, name);
   }));
-  body.append(
+  add(body, 
     h('button', { class: 'btn small back', type: 'button', onclick: () => { stopPlayer(); st.open = null; save(); renderProgs(); } }, '‹ All progressions'),
     h('section', { class: 'card' },
       h('h2', {}, prog.name),
@@ -235,10 +247,13 @@ function renderProgDetail(body, prog) {
           h('dt', {}, 'Where you hear it'), h('dd', {}, prog.where),
           h('dt', {}, 'Why it works'), h('dd', {}, prog.why)))),
     h('section', { class: 'card' },
-      h('h3', {}, 'Shapes on the neck'),
-      shapeChips,
+      h('div', { class: 'row spread' }, h('h3', { style: 'margin:0' }, 'Shapes on the neck'),
+        segmented([['std', 'Standard'], ['alt', 'Alternate']], st.shapeSet === 'alt' ? 'alt' : 'std',
+          (id) => { stopPlayer(); st.shapeSet = id; save(); renderProgs(); }, 'Shape set')),
+      h('div', { style: 'margin-top:10px' }, shapeChips),
       shapeGrid,
-      more(h('p', {}, 'The same progression can be played in five areas of the neck, each built around a different shape of the I chord (the CAGED system: E, D, C, A and G shapes). Tap a diagram to hear it; Play uses the grips of the position you pick.'),
+      more(h('p', {}, 'The same progression can be played in five areas of the neck, each built around a different shape of the I chord (the CAGED system: E, D, C, A and G shapes). Tap a diagram to hear it; Play uses the grips of the position and set you pick.'),
+        h('p', {}, 'Standard shapes are full chords with the root in the bass. Alternate shapes are compact grips on the top strings with colour swapped in (sus2, sus4, add9, maj9, m7, m11): the numbers stay the same, but they sound lighter and more modern, and they sit well over a bass player or a second guitar.'),
         h('p', { class: 'muted' }, 'Orange dots are the root. × = don\'t play that string, ○ = open string. A bar across the strings means one finger flat across them (a barre).'))),
     h('section', { class: 'card' },
       h('h3', {}, 'Scales to solo with'),
@@ -271,7 +286,7 @@ const pickDegree = (set, last) => {
 
 function renderTrainer(body) {
   const t = state.trainer;
-  body.append(h('div', { class: 'chips' }, [['call', 'Call-out'], ['gig', 'Gig mode'], ['ear', 'Ear']].map(([id, l]) => h('button', {
+  add(body, h('div', { class: 'chips' }, [['call', 'Call-out'], ['gig', 'Gig mode'], ['ear', 'Ear']].map(([id, l]) => h('button', {
     class: 'chip' + (t.mode === id ? ' active' : ''), type: 'button', onclick: () => { stopPlayer(); t.mode = id; save(); renderProgs(); },
   }, l))),
   h('p', { class: 'lede', style: 'margin-top:6px' }, {
@@ -377,7 +392,7 @@ function renderCallout(body) {
     next();
   });
   syncScore();
-  body.append(h('section', { class: 'card' },
+  add(body, h('section', { class: 'card' },
     h('div', { class: 'row' }, setSelect(),
       h('label', { class: 'field' }, h('span', {}, 'Key'), keySel),
       h('label', { class: 'field' }, h('span', {}, 'Time'), timeSel)),
@@ -443,7 +458,7 @@ function renderGig(body) {
     loop.start();
     logActivity('Trainer: gig mode');
   }
-  body.append(h('section', { class: 'card' },
+  add(body, h('section', { class: 'card' },
     h('div', { class: 'row' },
       h('label', { class: 'field' }, h('span', {}, 'Progression'), progSel),
       setSelect()),
@@ -527,7 +542,7 @@ function renderEar(body) {
     next();
   });
   syncScore();
-  body.append(h('section', { class: 'card' },
+  add(body, h('section', { class: 'card' },
     h('div', { class: 'row' }, setSelect()),
     h('div', { class: 'game' }, keyEl, msg, answers, score),
     h('div', { class: 'row' }, replay),
@@ -584,7 +599,7 @@ function renderTunings(body) {
   if (!st.tuneBpm) st.tuneBpm = 80;
   const label = `${prog.name} in ${t.name}`;
 
-  body.append(
+  add(body, 
     tuneChips,
     h('section', { class: 'card', style: 'margin-top:6px' },
       h('h2', {}, t.name),

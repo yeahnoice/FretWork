@@ -2,14 +2,16 @@
 // plus "My licks" that you type in yourself (kept only on this phone).
 import { KEYS, SCALES, OPEN, spell, intervalOf, positions } from '../theory.js';
 import { drawFretboard } from '../fretboard.js';
-import { playNote, click, Scheduler, atTime } from '../audio.js';
+import { audio, playNote, click, Scheduler, atTime } from '../audio.js';
+import { chordLoop } from '../progressions.js';
 import { parseTab, parseTextTab, transposeOffset } from '../licks.js';
 import { EXERCISES, EX_GROUPS, buildExercise } from '../exercises.js';
 import { DRILLS, buildDrill } from '../drills.js';
 import {
-  state, save, $, h, more, toggle, toast, isVertical, labelFor, keyLabel,
+  state, save, $, h, more, toggle, toast, isVertical, labelFor, keyLabel, segmented, isPlaying, ICON_PLAY, ICON_STOP,
   setPlayer, stopPlayer, setSource, logActivity, logView,
 } from '../core.js';
+import { fill, add } from '../core.js';
 
 const MINE = 'My licks';
 const STATUS = { new: 'Not started', learning: 'Learning', got: 'Got it' };
@@ -46,7 +48,7 @@ function openItem(id) {
       key: state.key, scaleName: c.scaleName, posN: c.p, seed: Date.now() % 2147483646 + 1,
     });
   }
-  if (id && id.startsWith('drill-')) { const d = DRILLS.find((x) => 'drill-' + x.id === id); return d ? buildDrill(d, state.key) : null; }
+  if (id && id.startsWith('drill-')) { const d = DRILLS.find((x) => 'drill-' + x.id === id); return d ? buildDrill(d, state.key, state.licks.drillSub || 'triplet') : null; }
   return (state.licks.custom || []).find((l) => l.id === id) || null;
 }
 
@@ -68,17 +70,15 @@ export function renderLicks() {
   }, `Pos ${i + 1}`, h('small', {}, `fr ${p.minF}–${p.maxF}`))));
   const mine = st.custom || [];
   const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { stopPlayer(); st.adding = true; save(); renderLicks(); window.scrollTo(0, 0); } }, '+ Add a lick');
-  v.replaceChildren(
+  fill(v, 
     scaleChips, posChips,
     h('h2', { style: 'margin-top:6px' }, 'Exercises'),
-    h('p', { class: 'lede' }, `${c.scaleName}, position ${c.p}. Every exercise is built from this scale shape, so pick a scale and position above (or on the Scales tab) and change the key at the top.`),
     h('section', { class: 'card' },
       h('h3', {}, 'Scale drills'),
-      h('p', { class: 'muted small' }, `Four groups of three notes, with the note names over the tab, a backing idea and a way to turn it into a lick. Root: ${keyLabel()}.`),
       h('div', { class: 'lick-list' }, DRILLS.map((d) => item({ id: 'drill-' + d.id, name: `${keyLabel()} ${d.name.toLowerCase()}` }, null)))),
     ...EX_GROUPS.map((g) => h('section', { class: 'card' },
-      h('h3', {}, g),
-      h('div', { class: 'lick-list' }, EXERCISES.filter((e) => e.group === g).map((e) => item({ id: 'ex-' + e.id, name: e.name }, e.tip.split('. ')[0] + '.'))))),
+      h('h3', {}, `${g} · ${c.scaleName}, position ${c.p}`),
+      h('div', { class: 'lick-list' }, EXERCISES.filter((e) => e.group === g).map((e) => item({ id: 'ex-' + e.id, name: e.name }, e.short || null))))),
     h('section', { class: 'card' },
       h('div', { class: 'row spread' }, h('h3', { style: 'margin:0' }, MINE), addBtn),
       mine.length
@@ -268,17 +268,27 @@ function renderLickDetail(v, lick) {
   };
   statusRow.sync();
 
-  v.replaceChildren(
+  fill(v, 
     h('button', { class: 'btn small back', type: 'button', onclick: () => { stopPlayer(); st.open = null; save(); renderLicks(); } }, '‹ Back'),
-    h('section', { class: 'card' },
-      h('h2', {}, lick.name),
-      h('p', { class: 'lede' }, `${lick.style} · ${lick.scale} · key of ${sp.root}`),
-      lick.drill ? drillBlock(lick) : tabBox,
-      neck,
-      lick.tip ? h('p', {}, lick.tip) : null,
-      h('div', { class: 'row' }, toggle(st, 'loop', 'Loop'), toggle(st, 'countIn', 'Count-in'), toggle(st, 'clickAlong', 'Click')),
-      more(h('p', {}, 'Tab: each line is a string (high e at the top), numbers are frets. b = bend (7b9 = bend fret 7 up to the pitch of fret 9), r = release, pb = pre-bend, H/P = hammer-on/pull-off, / = slide, ~ = vibrato.'),
-        h('p', { class: 'muted' }, 'Start slowly with − in the bar below, and only speed up once it is clean.'))),
+    lick.drill
+      ? h('section', { class: 'card' },
+        h('div', { class: 'title-row' }, h('h2', {}, lick.name), h('span', { class: 'tag-label' }, lick.scale)),
+        h('pre', { class: 'drill-tab' }, lick.text),
+        lick.info.fingering ? h('p', { class: 'small fingering' }, lick.info.fingering) : null,
+        neck,
+        drillExtras(lick, start),
+        h('div', { class: 'row' }, toggle(st, 'loop', 'Loop'), toggle(st, 'countIn', 'Count-in'), toggle(st, 'clickAlong', 'Click')),
+        more(h('p', {}, lick.info.listen)),
+        subdivisionControl(lick, start))
+      : h('section', { class: 'card' },
+        h('h2', {}, lick.name),
+        h('p', { class: 'lede' }, `${lick.style} · ${lick.scale} · key of ${sp.root}`),
+        tabBox,
+        neck,
+        lick.tip ? h('p', {}, lick.tip) : null,
+        h('div', { class: 'row' }, toggle(st, 'loop', 'Loop'), toggle(st, 'countIn', 'Count-in'), toggle(st, 'clickAlong', 'Click')),
+        more(h('p', {}, 'Tab: each line is a string (high e at the top), numbers are frets. b = bend (7b9 = bend fret 7 up to the pitch of fret 9), r = release, pb = pre-bend, H/P = hammer-on/pull-off, / = slide, ~ = vibrato.'),
+          h('p', { class: 'muted' }, 'Start slowly with − in the bar below, and only speed up once it is clean.'))),
     h('section', { class: 'card' },
       h('h3', {}, 'How is it going?'),
       statusRow,
@@ -340,7 +350,7 @@ function renderAddLick(v) {
     toast('Lick saved on this phone');
     done();
   };
-  v.replaceChildren(
+  fill(v, 
     h('button', { class: 'btn small back', type: 'button', onclick: done }, '‹ Back'),
     h('section', { class: 'card' },
       h('h2', {}, 'Add your own lick'),
@@ -363,13 +373,39 @@ function renderAddLick(v) {
   setSource({ title: 'Add your own lick', sub: 'Paste tab from your books' });
 }
 
-// A scale drill: note names over plain text tab, then what to listen for and a lick idea.
-function drillBlock(d) {
+// Below the fretboard on a drill: one lick idea, and the backing vamp as a play button.
+function drillExtras(d) {
   const i = d.info;
+  const st = state.licks;
+  const backingBtn = h('button', { class: 'btn small backing', type: 'button', html: `${ICON_PLAY}<span>Backing · ${i.backingName}</span>` });
+  backingBtn.addEventListener('click', () => {
+    if (isPlaying() && backingBtn.classList.contains('on')) { stopPlayer(); return; }
+    audio();
+    const loop = chordLoop({ chords: i.backing, getBpm: () => st.bpm[d.id] || d.bpm });
+    setPlayer({
+      label: `Backing · ${i.backingName}`, sub: 'Play the drill over it on your guitar',
+      stop: () => { loop.stop(); backingBtn.classList.remove('on'); backingBtn.innerHTML = `${ICON_PLAY}<span>Backing · ${i.backingName}</span>`; },
+    });
+    backingBtn.classList.add('on');
+    backingBtn.innerHTML = `${ICON_STOP}<span>Stop backing</span>`;
+    loop.start();
+    logActivity('Backing: ' + i.backingName);
+  });
   return h('div', {},
-    h('pre', { class: 'drill-tab' }, d.text),
-    h('p', { class: 'small' }, h('b', {}, 'Fingering: '), i.fingering, i.lastNote ? ' ' + i.lastNote : ''),
-    h('p', { class: 'small' }, h('b', {}, 'Backing: '), i.backing, ' ', i.listen),
-    h('p', { class: 'small' }, h('b', {}, 'Make it a lick: '), i.lick),
-    h('p', { class: 'muted small' }, 'Start at 60 bpm with one note per click, then play one group of three per click as even triplets (that is what Play does).'));
+    h('p', { class: 'lick-tip' }, h('b', {}, 'Make it a lick · '), i.lick),
+    h('div', { class: 'row' }, backingBtn));
+}
+
+// "One note per beat / Triplets": changes how the drill is played at the same bpm.
+function subdivisionControl(d, start) {
+  const st = state.licks;
+  const cur = st.drillSub || 'triplet';
+  return h('div', { class: 'sub-control' }, segmented([['beat', 'One note per beat'], ['triplet', 'Triplets']], cur, (id) => {
+    if (id === cur) return;
+    const was = isPlaying() && !document.querySelector('.backing.on');
+    stopPlayer();
+    st.drillSub = id; save();
+    renderLicks();
+    if (was) { const p = document.querySelector('#player .play'); if (p && !p.disabled) p.click(); }
+  }, 'Notes per beat', true));
 }

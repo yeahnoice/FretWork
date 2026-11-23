@@ -95,7 +95,7 @@ export const EXERCISES = [
       });
       return [...out, ...endOnRoot(M, M.length - 1, rootPc)];
     } },
-  { id: 'walk', group: 'Memory', name: 'Random walk', bpm: 70,
+  { id: 'walk', group: 'Memory', name: 'Random walk', bpm: 70, short: 'A new wander through the shape each time',
     tip: 'A different wander around the position every time you open it. You can\'t play it from habit, so you have to read and know the notes. Go back and open it again for a new one.',
     build: ({ N, rootPc, rand }) => {
       const roots = rootIdx(N, rootPc);
@@ -111,7 +111,7 @@ export const EXERCISES = [
     } },
 
   /* ---------- Making music ---------- */
-  { id: 'motif', group: 'Making music', name: 'Motif and sequence', bpm: 80,
+  { id: 'motif', group: 'Making music', name: 'Motif and sequence', bpm: 80, short: 'One short idea moved up the scale',
     tip: 'One short idea (up a step, down one) moved up the scale. Repeating an idea at different heights is how real solos are built. Then try making up your own motif.',
     build: ({ N, rootPc }) => {
       const out = [];
@@ -119,7 +119,7 @@ export const EXERCISES = [
       for (let i = start, c = 0; i + 2 < N.length && c < 6; i++, c++) out.push(tok(N[i]), tok(N[i + 2]), tok(N[i + 1], 2));
       return [...out, ...endOnRoot(N, start, rootPc)];
     } },
-  { id: 'question', group: 'Making music', name: 'Question and answer', bpm: 80,
+  { id: 'question', group: 'Making music', name: 'Question and answer', bpm: 80, short: 'A phrase that asks, a rest, then one that comes home',
     tip: 'A phrase that climbs and stops in the air (the question), a rest, then a phrase that comes home to the root (the answer). Solos are conversations, so leave space between phrases.',
     build: ({ N, rootPc }) => {
       const out = [];
@@ -129,7 +129,7 @@ export const EXERCISES = [
       });
       return out.length ? out : endOnRoot(N, 0, rootPc);
     } },
-  { id: 'rhythm', group: 'Making music', name: 'Same notes, new rhythm', bpm: 80,
+  { id: 'rhythm', group: 'Making music', name: 'Same notes, new rhythm', bpm: 80, short: 'Four notes played four different ways',
     tip: 'Four notes, played four ways: even, long-short, slow, and off the beat. Rhythm is what makes a few notes sound like music. Try inventing a fifth rhythm of your own.',
     build: ({ N, rootPc }) => {
       const r = rootIdx(N, rootPc).find((k) => k + 3 < N.length) ?? 0;

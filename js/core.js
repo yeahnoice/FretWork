@@ -285,3 +285,8 @@ export function syncTimerUI() {
   const big = $('#timerBig');
   if (big) big.textContent = fmtClock(elapsedMs());
 }
+
+/** Put content into an element, skipping empty pieces (so nothing shows up as "null"). */
+const clean = (kids) => kids.flat().filter((k) => k != null && k !== false && k !== '');
+export function fill(el, ...kids) { el.replaceChildren(...clean(kids)); }
+export function add(el, ...kids) { el.append(...clean(kids)); }

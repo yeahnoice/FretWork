@@ -4,6 +4,7 @@ import {
   state, save, $, h, segmented, isVertical, nav, toast, setKey, syncKey, renderBar,
   stopPlayer, timerStart, syncTimerUI,
 } from './core.js';
+import { fill } from './core.js';
 import { renderScales, renderModes } from './views/scales.js';
 import { renderLicks } from './views/licks.js';
 import { renderProgs } from './views/chords.js';
@@ -13,7 +14,7 @@ import { renderPractice, openSettings } from './views/practice.js';
 function renderScaleTab() {
   const st = state.scales;
   const v = $('#view-scales');
-  v.replaceChildren(
+  fill(v, 
     segmented([['scales', 'Scales'], ['modes', 'Modes']], st.tab, (id) => { stopPlayer(); st.tab = id; save(); renderScaleTab(); }, 'Scales or modes', true),
     h('div', { id: 'scaleHost', style: 'margin-top:14px' }));
   if (st.tab === 'modes') renderModes(); else renderScales();

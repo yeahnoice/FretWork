@@ -5,6 +5,7 @@ import {
   setPlayer, stopPlayer, setSource, updateSource, renderBar, droneStart, logActivity,
   elapsedMs, fmtClock, timerStart, timerPause, timerFinish, syncTimerUI,
 } from '../core.js';
+import { fill, add } from '../core.js';
 
 export function renderPractice() {
   const v = $('#view-practice');
@@ -12,7 +13,7 @@ export function renderPractice() {
   const seg = segmented([['metro', 'Metronome'], ['log', 'Timer & progress']], p.view,
     (id) => { p.view = id; save(); renderPractice(); }, 'Section', true);
   const body = h('div', { style: 'margin-top:14px' });
-  v.replaceChildren(seg, body);
+  fill(v, seg, body);
   if (p.view === 'log') renderProgress(body); else renderMetronome(body);
 }
 
@@ -80,7 +81,7 @@ function renderMetronome(body) {
   };
   const restartDrone = () => { if (droneOn()) droneStart(); };
 
-  body.append(
+  add(body, 
     h('section', { class: 'card' },
       h('h2', {}, 'Metronome'),
       bpmEl, beatsEl,
@@ -154,7 +155,7 @@ function renderProgress(body) {
     save(); toast('Added'); redo();
   };
 
-  body.append(
+  add(body, 
     h('section', { class: 'card' },
       h('h2', {}, 'Practice timer'),
       h('div', { class: 'timer-big', id: 'timerBig' }, fmtClock(elapsedMs())),

@@ -11,6 +11,7 @@ import {
   state, save, $, h, more, toggle, segmented, isVertical, labelFor, lowRoot, nav,
   setPlayer, stopPlayer, setSource, updateSource, logActivity, logView,
 } from '../core.js';
+import { fill, add } from '../core.js';
 
 /* ---------- Neck explorer ---------- */
 // cfg: { rootPc, scale (intervals, nps, extra?), charInterval, st (state slot), name, sp }
@@ -181,7 +182,7 @@ export function renderScales() {
     onclick: () => { stopPlayer(); st.type = id; st.pos = 1; save(); renderScales(); },
   }, s.name)));
   const body = h('div', {});
-  v.replaceChildren(
+  fill(v, 
     typeChips,
     h('section', { class: 'card' },
       h('h2', {}, title),
@@ -249,7 +250,7 @@ export function renderModes() {
     (id) => { stopPlayer(); st.play = id; save(); [...playPick.children].forEach((b, k) => b.classList.toggle('active', k === (id === 'vamp' ? 1 : 0))); useSource(); }, 'What Play plays');
 
   const body = h('div', {});
-  v.replaceChildren(
+  fill(v, 
     modeChips,
     h('section', { class: 'card' },
       h('div', { class: 'row spread' },

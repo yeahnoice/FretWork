@@ -145,3 +145,81 @@ export function chordBox(grip, open = OPEN) {
   });
   return svg;
 }
+
+/* ---------- Alternate shapes ----------
+   Compact grips on the top 3-4 strings (the root doesn't have to be in the bass),
+   with colour chords swapped in: the other way to play a progression in each neck area. */
+
+// The colour each chord gets in the alternate set, varied across the five positions.
+const ALT = {
+  I: ['', 'sus2', '', 'sus2', 'add9'],
+  major: ['sus4', 'sus2', 'maj9', 'add9', ''],
+  minor: ['m7', 'm', 'm7', 'm11', 'm'],
+};
+/** Which chord type to use for chord c in neck position n (1-5) in the alternate set. */
+export function altQuality(c, n) {
+  const i = (n - 1) % 5;
+  if (c.quality === '' && c.degree === 0) return ALT.I[i];
+  if (c.quality === '') return ALT.major[(i + (c.degree || 0)) % 5];
+  if (c.quality === 'm') return ALT.minor[i];
+  return c.quality; // 7ths, diminished and the like stay as written
+}
+const SUFFIX = { '': '', m: 'm', sus2: 'sus2', sus4: 'sus4', add9: 'add9', maj7: 'maj7', maj9: 'maj9', m7: 'm7', m11: 'm11' };
+export const altSuffix = (q) => (q in SUFFIX ? SUFFIX[q] : q);
+
+const SETS = [[2, 3, 4, 5], [3, 4, 5], [1, 2, 3, 4], [2, 3, 4]];
+const upperCache = new Map();
+/** Best compact grip on the upper strings inside a fret window, or null. */
+export function findUpperGrip(rootPc, quality, from, to) {
+  const key = rootPc + quality + from + ':' + to;
+  if (upperCache.has(key)) return upperCache.get(key);
+  const ints = QUALITY[quality].map((i) => i % 12);
+  const tones = new Set(ints.map((i) => (rootPc + i) % 12));
+  const must = new Set(ints.length >= 4 ? ints.filter((i) => i !== 7) : ints);
+  const mustPcs = new Set([...must].map((i) => (rootPc + i) % 12));
+  const lo = Math.max(1, from - 1), hi = to + 1;
+  let best = null;
+  for (const set of SETS) {
+    const opts = set.map((s) => {
+      const o = [];
+      if (from <= 2 && tones.has(OPEN[s] % 12)) o.push(0);
+      for (let f = lo; f <= hi; f++) if (tones.has((OPEN[s] + f) % 12)) o.push(f);
+      return o;
+    });
+    const cur = new Array(set.length);
+    const walk = (k) => {
+      if (k === set.length) {
+        const pcs = new Set(cur.map((f, j) => (OPEN[set[j]] + f) % 12));
+        for (const m of mustPcs) if (!pcs.has(m)) return;
+        const fretted = cur.filter((f) => f > 0);
+        const minF = fretted.length ? Math.min(...fretted) : 0, maxF = fretted.length ? Math.max(...fretted) : 0;
+        if (maxF - minF > 3) return;
+        const atMin = fretted.filter((f) => f === minF).length;
+        if (fretted.length - (atMin > 1 ? atMin - 1 : 0) > 4) return;
+        if (cur.some((f) => f === 0) && maxF >= 5) return;
+        const notes = cur.map((f, j) => OPEN[set[j]] + f);
+        const centre = (from + to) / 2;
+        const dist = fretted.reduce((a, f) => a + Math.abs(f - centre), 0) / Math.max(1, fretted.length);
+        let score = set.length * 3 + pcs.size * 2 - dist * 2 - (maxF - minF);
+        if (notes[notes.length - 1] % 12 === rootPc) score += 1; // root on top sings
+        if (notes[0] % 12 === rootPc) score += 0.5;
+        if (!best || score > best.score) {
+          const frets = [-1, -1, -1, -1, -1, -1];
+          set.forEach((s, j) => { frets[s] = cur[j]; });
+          best = { score, frets, notes };
+        }
+        return;
+      }
+      for (const f of opts[k]) { cur[k] = f; walk(k + 1); }
+    };
+    walk(0);
+  }
+  let out = null;
+  if (best) {
+    const fretted = best.frets.filter((f) => f > 0);
+    const minF = fretted.length ? Math.min(...fretted) : 1, maxF = fretted.length ? Math.max(...fretted) : 1;
+    out = { frets: best.frets, base: maxF <= 4 ? 1 : minF, midis: best.notes, rootPc };
+  }
+  upperCache.set(key, out);
+  return out;
+}
