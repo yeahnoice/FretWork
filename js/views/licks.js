@@ -11,7 +11,7 @@ import {
   state, save, $, h, more, toggle, toast, isVertical, labelFor, keyLabel, segmented, isPlaying, ICON_PLAY, ICON_STOP,
   setPlayer, stopPlayer, setSource, logActivity, logView,
 } from '../core.js';
-import { fill, add } from '../core.js';
+import { fill, add, fold, foldKeep } from '../core.js';
 
 const MINE = 'My licks';
 const STATUS = { new: 'Not started', learning: 'Learning', got: 'Got it' };
@@ -73,20 +73,25 @@ export function renderLicks() {
   }, c.label(i), h('small', {}, `fr ${p.minF}–${p.maxF}`))));
   const mine = st.custom || [];
   const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { stopPlayer(); st.adding = true; save(); renderLicks(); window.scrollTo(0, 0); } }, '+ Add a lick');
-  fill(v, 
-    scaleChips, posChips,
-    h('h2', { style: 'margin-top:6px' }, 'Exercises'),
+  fill(v,
+    h('h2', {}, 'Exercises'),
     h('section', { class: 'card' },
       h('h3', {}, 'Scale drills'),
       h('div', { class: 'lick-list' }, DRILLS.map((d) => item({ id: 'drill-' + d.id, name: `${keyLabel()} ${d.name.toLowerCase()}` }, null)))),
-    ...EX_GROUPS.map((g) => h('section', { class: 'card' },
-      h('h3', {}, `${g} · ${c.scaleName}, ${c.posName}`),
-      h('div', { class: 'lick-list' }, EXERCISES.filter((e) => e.group === g).map((e) => item({ id: 'ex-' + e.id, name: e.name }, e.short || null))))),
     h('section', { class: 'card' },
-      h('div', { class: 'row spread' }, h('h3', { style: 'margin:0' }, MINE), addBtn),
+      h('h3', {}, 'Scale exercises'),
+      scaleChips, posChips,
+      h('p', { class: 'muted small', style: 'margin:4px 0 0' }, `Built from ${c.scaleName}, ${c.posName}.`)),
+    ...EX_GROUPS.map((g) => {
+      const list = EXERCISES.filter((e) => e.group === g);
+      return foldKeep('ex-' + g, `${g} (${list.length})`,
+        h('div', { class: 'lick-list' }, list.map((e) => item({ id: 'ex-' + e.id, name: e.name }, e.short || null))));
+    }),
+    foldKeep('ex-mine', `${MINE} (${mine.length})`,
       mine.length
-        ? h('div', { class: 'lick-list', style: 'margin-top:10px' }, mine.map((l) => item(l, `Written in ${KEYS[l.key].label} · plays in ${keyLabel()}`)))
-        : h('p', { class: 'muted', style: 'margin-top:8px' }, 'Your own licks go here. Tap "+ Add a lick" and type or paste the tab. They are saved only on this phone and move to whatever key you choose.')),
+        ? h('div', { class: 'lick-list' }, mine.map((l) => item(l, `Written in ${KEYS[l.key].label} · plays in ${keyLabel()}`)))
+        : h('p', { class: 'muted' }, 'Your own licks go here. Type or paste the tab; they are saved only on this phone and move to whatever key you choose.'),
+      h('div', { class: 'row', style: 'margin-top:10px' }, addBtn)),
   );
   setSource({ title: 'Exercises', sub: `${c.scaleName} · ${c.posName}` });
 }

@@ -11,7 +11,7 @@ import {
   state, save, $, h, more, toggle, segmented, isVertical, labelFor, lowRoot, nav,
   setPlayer, stopPlayer, setSource, updateSource, logActivity, logView,
 } from '../core.js';
-import { fill, add } from '../core.js';
+import { fill, add, fold, foldKeep } from '../core.js';
 
 /* ---------- Neck explorer ---------- */
 // cfg: { rootPc, scale (intervals, nps, extra?), charInterval, st (state slot), name, sp }
@@ -150,8 +150,7 @@ function notePills(rootPc, intervals, { charInterval, blue, sp } = {}) {
 function suitsCard(match, keyPc, title) {
   const list = PROGRESSIONS.filter((p) => p.fits.some(match));
   if (!list.length) return '';
-  return h('section', { class: 'card' },
-    h('h3', {}, 'Progressions to play this over'),
+  return fold(`Progressions to play this over (${list.length})`,
     h('div', { class: 'suit-list' }, list.map((p) => {
       const chords = parseChords(p.chords, keyPc, p.minor);
       const uniq = [];

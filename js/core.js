@@ -11,7 +11,8 @@ export const defaults = {
   key: 9,
   settings: { labels: 'notes', lefty: false, volume: 0.8, orient: 'auto', theme: 'light' },
   scales: { tab: 'scales', type: 'minorPent', pos: 1, showRest: false, bpm: 80 },
-  practice: { view: 'metro' },
+  practice: { view: 'metro', tuning: 'standard' },
+  folds: {},
   modes: { mode: 1, pos: 1, showRest: false, bpm: 80, play: 'scale' },
   licks: { style: 'All', open: null, custom: [], bpm: {}, best: {}, status: {}, loop: true, countIn: true, clickAlong: false },
   progs: { view: 'key', minor: false, group: 'Essentials', open: null, bpm: {}, hideNames: false },
@@ -290,3 +291,15 @@ export function syncTimerUI() {
 const clean = (kids) => kids.flat().filter((k) => k != null && k !== false && k !== '');
 export function fill(el, ...kids) { el.replaceChildren(...clean(kids)); }
 export function add(el, ...kids) { el.append(...clean(kids)); }
+
+/** A section folded away behind its title ("Progressions to play this over ▾"). */
+export function fold(title, ...kids) {
+  return h('details', { class: 'card fold' }, h('summary', {}, title), h('div', { class: 'fold-body' }, ...kids));
+}
+/** Like fold(), but remembers whether you left it open (key = a short name). */
+export function foldKeep(key, title, ...kids) {
+  const d = fold(title, ...kids);
+  if (state.folds[key]) d.open = true;
+  d.addEventListener('toggle', () => { state.folds[key] = d.open; save(); });
+  return d;
+}

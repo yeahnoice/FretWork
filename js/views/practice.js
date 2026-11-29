@@ -5,16 +5,19 @@ import {
   setPlayer, stopPlayer, setSource, updateSource, renderBar, droneStart, logActivity,
   elapsedMs, fmtClock, timerStart, timerPause, timerFinish, syncTimerUI,
 } from '../core.js';
-import { fill, add } from '../core.js';
+import { fill, add, fold, foldKeep } from '../core.js';
+import { renderTuner } from './tuner.js';
 
 export function renderPractice() {
   const v = $('#view-practice');
   const p = state.practice || (state.practice = { view: 'metro' });
-  const seg = segmented([['metro', 'Metronome'], ['log', 'Timer & progress']], p.view,
-    (id) => { p.view = id; save(); renderPractice(); }, 'Section', true);
+  const seg = segmented([['metro', 'Metronome'], ['tuner', 'Tuner'], ['log', 'Progress']], p.view,
+    (id) => { stopPlayer(); p.view = id; save(); renderPractice(); }, 'Section', true);
   const body = h('div', { style: 'margin-top:14px' });
   fill(v, seg, body);
-  if (p.view === 'log') renderProgress(body); else renderMetronome(body);
+  if (p.view === 'log') renderProgress(body);
+  else if (p.view === 'tuner') renderTuner(body);
+  else renderMetronome(body);
 }
 
 /* ---------- Metronome + drone ---------- */
@@ -90,24 +93,23 @@ function renderMetronome(body) {
         range,
         h('button', { class: 'btn', type: 'button', 'aria-label': 'Faster', onclick: () => setBpm(st.bpm + 1) }, '+')),
       h('div', { class: 'row', style: 'margin-top:8px' },
-        h('button', { class: 'btn small grow', type: 'button', onpointerdown: tap }, 'Tap tempo')),
-      h('div', { class: 'row', style: 'margin-top:10px' },
+        h('button', { class: 'btn small grow', type: 'button', onpointerdown: tap }, 'Tap tempo'))),
+    foldKeep('metro-options', 'Beats, clicks and accents',
+      h('div', { class: 'row' },
         h('label', { class: 'field' }, h('span', {}, 'Beats per bar'), sel([2, 3, 4, 5, 6, 7].map((n) => [n, String(n)]), st.beats, (n) => { st.beats = n; save(); drawBeats(); })),
         h('label', { class: 'field' }, h('span', {}, 'Clicks per beat'), sel([[1, 'Quarter notes'], [2, 'Eighths'], [3, 'Triplets'], [4, 'Sixteenths']], st.sub, (n) => { st.sub = n; save(); }))),
-      toggle(st, 'accent', 'Accent beat 1'),
-      h('details', { class: 'plain', style: 'margin-top:6px' },
-        h('summary', {}, 'Speed trainer'),
-        h('p', { class: 'muted small' }, 'Raises the tempo automatically: great for building up a lick from slow to fast.'),
-        toggle(st, 'trainer', 'Turn on speed trainer'),
-        h('div', { class: 'row' },
-          h('label', { class: 'field' }, h('span', {}, 'Add bpm'), num('trainStep', 1, 20)),
-          h('label', { class: 'field' }, h('span', {}, 'Every … bars'), num('trainBars', 1, 32)),
-          h('label', { class: 'field' }, h('span', {}, 'Stop at bpm'), num('trainMax', 40, 250))))),
-    h('section', { class: 'card' },
-      h('h3', {}, 'Drone'),
+      toggle(st, 'accent', 'Accent beat 1')),
+    foldKeep('speed-trainer', 'Speed trainer',
+      h('p', { class: 'muted small' }, 'Raises the tempo automatically: great for building up a lick from slow to fast.'),
+      toggle(st, 'trainer', 'Turn on speed trainer'),
+      h('div', { class: 'row' },
+        h('label', { class: 'field' }, h('span', {}, 'Add bpm'), num('trainStep', 1, 20)),
+        h('label', { class: 'field' }, h('span', {}, 'Every … bars'), num('trainBars', 1, 32)),
+        h('label', { class: 'field' }, h('span', {}, 'Stop at bpm'), num('trainMax', 40, 250)))),
+    foldKeep('drone', 'Drone',
       h('p', { class: 'lede' }, `A steady low ${keyLabel()} under everything. Turn it on with Drone in the bar below.`),
       h('div', { class: 'row' }, toggle(st, 'droneFifth', 'Add the 5th', restartDrone), toggle(st, 'droneOct', 'Add the octave', restartDrone)),
-      more(h('p', {}, 'Practising scales and modes against a drone trains your ear to hear each note\'s relationship to the root. It keeps going while you use other tabs. Leave out the 5th for Locrian, whose 5th is flat.'))),
+      h('p', { class: 'muted small' }, 'Practising scales and modes against a drone trains your ear to hear each note\'s relationship to the root. Leave out the 5th for Locrian, whose 5th is flat.')),
   );
   setSource({
     title: 'Metronome', sub: `${st.beats} beats per bar`, start,
@@ -173,8 +175,7 @@ function renderProgress(body) {
         return h('div', {}, m ? h('span', {}, m) : null, h('i', { class: m ? '' : 'zero', style: `height:${Math.max(2, (m / maxMin) * 90)}px` }), d.toLocaleDateString(undefined, { weekday: 'short' }).slice(0, 2));
       })),
       h('p', { class: 'muted small', style: 'margin-top:10px' }, `Chord trainer best streaks: call-out ${state.trainer.best.call} · ear ${state.trainer.best.ear}`)),
-    h('section', { class: 'card' },
-      h('h3', {}, 'History'),
+    foldKeep('history', `History (${log.length})`,
       log.length ? h('ul', { class: 'log-list' }, log.slice(0, 60).map((e) => h('li', {},
         h('div', { class: 'grow' },
           h('div', { class: 'when' }, new Date(e.date).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' }), ' · ', h('b', { style: 'color:var(--text)' }, e.minutes + ' min')),

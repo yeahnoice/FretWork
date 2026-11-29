@@ -443,3 +443,38 @@ details.plain > summary { cursor: pointer; font-weight: 650; padding: 6px 0; }
 }
 @media (orientation: landscape) and (max-height: 520px) { .sub-control { bottom: calc(var(--player-h) + 6px); } }
 .game-cta { margin: 6px 0 4px; }
+
+/* ---------- Tuner ---------- */
+.tuner { text-align: center; padding: 18px 0 8px; }
+.tuner-note { font: 700 76px/1 var(--serif); color: var(--text); min-height: 76px; }
+.tuner-meter { position: relative; height: 34px; margin: 16px 6px 10px; border-radius: 17px; background: var(--surface); overflow: hidden; }
+.tuner-meter .zone { position: absolute; left: 45%; width: 10%; top: 0; bottom: 0; background: var(--good-soft); }
+.tuner-meter::after { content: ''; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 2px; margin-left: -1px; background: var(--muted); opacity: 0.5; }
+.tuner-meter .needle { position: absolute; left: 50%; top: 3px; bottom: 3px; width: 6px; margin-left: -3px; border-radius: 3px; background: var(--accent); transition: left 0.12s; }
+.tuner-meter.in .needle { background: var(--good); }
+.tuner-cents { font-size: 15px; color: var(--muted); min-height: 44px; }
+.tuner-strings { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 6px 0 4px; }
+.tuner-string { display: flex; flex-direction: column; align-items: center; padding: 8px 0; border: 0; border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; }
+.tuner-string b { font: 700 20px var(--serif); }
+.tuner-string small { font-size: 11px; color: var(--muted); }
+.tuner-string.active { background: var(--accent); color: var(--accent-ink); }
+.tuner-string.active small { color: inherit; opacity: 0.8; }
+
+/* ---------- Fold-out sections (less on screen) ---------- */
+details.fold > summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  font-size: 12.5px; font-weight: 750; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 2px 0;
+}
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::after { content: '▾'; font-size: 14px; color: var(--accent); transition: transform 0.15s; }
+details.fold[open] > summary::after { transform: rotate(180deg); }
+details.fold[open] > summary { margin-bottom: 10px; }
+details.fold { padding-bottom: 14px; }
+
+/* ---------- Calmer look ---------- */
+.chip { min-height: 34px; padding: 5px 12px; font-size: 13.5px; }
+.card { padding-bottom: 20px; margin-bottom: 20px; }
+.fretboard .note circle { stroke-width: 0.8; stroke: rgba(43, 42, 40, 0.55); }
+.fretboard .inlay { opacity: 0.6; }
+.status.new { display: none; }
+.lede { margin-bottom: 14px; }

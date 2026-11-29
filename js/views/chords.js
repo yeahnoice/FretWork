@@ -12,7 +12,7 @@ import {
   state, save, $, h, more, toggle, segmented, isVertical, nav, keyLabel, ICON_PLAY,
   setPlayer, stopPlayer, setSource, logActivity, logView,
 } from '../core.js';
-import { fill, add } from '../core.js';
+import { fill, add, fold, foldKeep } from '../core.js';
 
 const shuffle = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
 const randomKey = () => KEYS[Math.floor(Math.random() * 12)].pc;
@@ -111,8 +111,7 @@ function renderKeyChords(body) {
       chordCharts(chords),
       h('button', { class: 'btn primary big-start game-cta', type: 'button', html: ICON_PLAY + '<span>Play the "Go to the IV!" game</span>', onclick: () => { stopPlayer(); st.view = 'trainer'; state.trainer.mode = 'call'; save(); renderProgs(); window.scrollTo(0, 0); } }),
       more(...explain)),
-    h('section', { class: 'card' },
-      h('h3', {}, 'The shape trick: find any number fast'),
+    foldKeep('shape-trick', 'The shape trick: find any number fast',
       neck,
       h('p', { class: 'lede' }, st.minor
         ? 'The iv is the same fret one string up, and the v (or V) is two frets above that. The ♭VII is two frets below the iv.'
@@ -256,8 +255,7 @@ function renderProgDetail(body, prog) {
       more(h('p', {}, 'The same progression can be played in five areas of the neck, each built around a different shape of the I chord (the CAGED system: E, D, C, A and G shapes). Tap a diagram to hear it; Play uses the grips of the position and set you pick.'),
         h('p', {}, 'Standard shapes are full chords with the root in the bass. Alternate shapes are compact grips on the top strings with colour swapped in (sus2, sus4, add9, maj9, m7, m11): the numbers stay the same, but they sound lighter and more modern, and they sit well over a bass player or a second guitar.'),
         h('p', { class: 'muted' }, 'Orange dots are the root. × = don\'t play that string, ○ = open string. A bar across the strings means one finger flat across them (a barre).'))),
-    h('section', { class: 'card' },
-      h('h3', {}, 'Scales to solo with'),
+    foldKeep('solo-scales', `Scales to solo with (${prog.fits.length})`,
       fits),
   );
   setSource({
@@ -608,6 +606,7 @@ function renderTunings(body) {
       h('h3', {}, 'Tune up'),
       strings,
       h('p', { class: 'small' }, t.changes),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => { stopPlayer(); state.practice.view = 'tuner'; state.practice.tuning = t.id; save(); nav.show('practice'); window.scrollTo(0, 0); } }, `Open the tuner for ${t.name}`),
       h('p', { class: 'muted small' }, 'Tap a string above to hear the note to tune to. ', capoLine)),
     h('section', { class: 'card' },
       h('h3', {}, 'Progressions'),
