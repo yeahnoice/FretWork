@@ -7,6 +7,8 @@ import { state, save, h, segmented, setPlayer, stopPlayer, isPlaying, setSource,
 
 export const TUNER_TUNINGS = [
   { id: 'standard', name: 'Standard', notes: 'E A D G B E', open: [40, 45, 50, 55, 59, 64] },
+  // Chromatic: any note at all, shown as the nearest note with its octave (A4 = 440 Hz).
+  { id: 'chromatic', name: 'Chromatic', notes: '', open: [], chromatic: true },
   ...TUNINGS.map((t) => ({ id: t.id, name: t.name, notes: t.notes, open: t.open })),
 ];
 const STRING_NO = ['6th', '5th', '4th', '3rd', '2nd', '1st'];
@@ -52,10 +54,11 @@ function stopMic() {
 export function renderTuner(body) {
   const p = state.practice;
   const tuning = TUNER_TUNINGS.find((t) => t.id === p.tuning) || TUNER_TUNINGS[0];
-  const names = tuning.notes.split(' ');
+  const names = tuning.chromatic ? [] : tuning.notes.split(' ');
+  const idleText = tuning.chromatic ? 'Tap Start and play any note' : 'Tap Start and play one string';
 
   const noteEl = h('div', { class: 'tuner-note' }, '–');
-  const centsEl = h('div', { class: 'tuner-cents' }, 'Tap Start and play one string');
+  const centsEl = h('div', { class: 'tuner-cents' }, idleText);
   const needle = h('i', { class: 'needle' });
   const meter = h('div', { class: 'tuner-meter' }, h('span', { class: 'zone' }), needle);
   const strings = h('div', { class: 'tuner-strings' }, names.map((n, s) => h('button', {
@@ -68,6 +71,18 @@ export function renderTuner(body) {
   const show = (freq) => {
     if (!freq) { needle.style.left = '50%'; meter.classList.remove('in'); return; }
     const m = midiOf(freq);
+    if (tuning.chromatic) {
+      // Nearest semitone, whatever the note.
+      const near = Math.round(m);
+      const cents = Math.round((m - near) * 100);
+      needle.style.left = `${50 + cents}%`;
+      const inTune = Math.abs(cents) <= 5;
+      meter.classList.toggle('in', inTune);
+      noteEl.replaceChildren(noteName(((near % 12) + 12) % 12, 0), h('sub', {}, String(Math.floor(near / 12) - 1)));
+      centsEl.textContent = `${freq.toFixed(1)} Hz · ` + (inTune ? 'in tune'
+        : `${cents > 0 ? 'sharp: tune down' : 'flat: tune up'} (${cents > 0 ? '+' : ''}${cents})`);
+      return;
+    }
     // Closest string in this tuning.
     let best = 0;
     tuning.open.forEach((o, s) => { if (Math.abs(m - o) < Math.abs(m - tuning.open[best])) best = s; });
@@ -106,7 +121,7 @@ export function renderTuner(body) {
         if (mic) mic.raf = setTimeout(tick, 50);
       };
       tick();
-      setPlayer({ label: 'Tuner', sub: `Listening · ${tuning.name}`, stop: () => { stopMic(); syncBtn(); show(null); centsEl.textContent = 'Tap Start and play one string'; } });
+      setPlayer({ label: 'Tuner', sub: `Listening · ${tuning.name}`, stop: () => { stopMic(); syncBtn(); show(null); centsEl.textContent = idleText; } });
       syncBtn();
     } catch (e) {
       centsEl.textContent = 'The tuner needs the microphone. Allow it when your phone asks (or in Chrome\'s site settings), then tap Start again.';
@@ -122,11 +137,13 @@ export function renderTuner(body) {
         onclick: () => { const was = !!mic; stopPlayer(); p.tuning = t.id; save(); body.replaceChildren(); renderTuner(body); if (was) body.querySelector('.big-start').click(); },
       }, t.name))),
       h('div', { class: 'tuner' }, noteEl, meter, centsEl),
-      strings,
+      tuning.chromatic ? null : strings,
       btn,
-      h('p', { class: 'muted small', style: 'margin-top:10px' }, `${tuning.name}: ${tuning.notes}, low to high. Tap a string above to hear its note.`)),
+      h('p', { class: 'muted small', style: 'margin-top:10px' }, tuning.chromatic
+        ? 'Chromatic shows the nearest note to whatever you play, with its octave (A4 = 440 Hz). Use it for any tuning, a capo, or checking a single note.'
+        : `${tuning.name}: ${tuning.notes}, low to high. Tap a string above to hear its note.`)),
   );
-  setSource({ title: 'Tuner', sub: `${tuning.name} · ${tuning.notes}`, start });
+  setSource({ title: 'Tuner', sub: tuning.chromatic ? 'Chromatic · any note' : `${tuning.name} · ${tuning.notes}`, start });
 }
 export function stopTuner() { if (mic) stopPlayer(); }
 void isPlaying;

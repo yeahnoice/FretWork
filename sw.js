@@ -1,7 +1,7 @@
 // Service worker: keeps a copy of the whole app on the phone so it works offline.
 // The update script changes VERSION each time you publish, which tells phones
 // to download the new files.
-const VERSION = 'fretwork-20261129-142742';
+const VERSION = 'fretwork-20261129-144332';
 
 const FILES = [
   './',
