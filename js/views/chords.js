@@ -9,7 +9,7 @@ import { neckPositions, findGrip, chordBox, findUpperGrip, altQuality, altSuffix
 import { TUNINGS, gripIn } from '../tunings.js';
 import { chordCharts } from './charts.js';
 import {
-  state, save, $, h, more, toggle, segmented, isVertical, nav, keyLabel,
+  state, save, $, h, more, toggle, segmented, isVertical, nav, keyLabel, ICON_PLAY,
   setPlayer, stopPlayer, setSource, logActivity, logView,
 } from '../core.js';
 import { fill, add } from '../core.js';
@@ -38,7 +38,7 @@ export function renderProgs() {
   const v = $('#view-progs');
   const st = state.progs;
   renderProgs.redraw = null;
-  const navSeg = segmented([['key', 'Key'], ['library', 'Progressions'], ['trainer', 'Trainer'], ['tunings', 'Tunings']], st.view,
+  const navSeg = segmented([['key', 'Key'], ['library', 'Progressions'], ['trainer', 'Game'], ['tunings', 'Tunings']], st.view,
     (id) => { stopPlayer(); st.view = id; save(); renderProgs(); }, 'Section', true);
   const body = h('div', { style: 'margin-top:14px' });
   fill(v, navSeg, body);
@@ -107,8 +107,9 @@ function renderKeyChords(body) {
         h('h2', {}, `Chords of ${keyLabelFor(key, st.minor)}`),
         segmented([['major', 'Major'], ['minor', 'Minor']], st.minor ? 'minor' : 'major', (m) => { st.minor = m === 'minor'; save(); renderProgs(); }, 'Key type')),
       h('div', { class: 'numeral-grid' }, cards),
-      chordCharts(chords),
       h('p', { class: 'lede' }, 'Tap a chord to hear it. The number is what a bandleader calls out.'),
+      chordCharts(chords),
+      h('button', { class: 'btn primary big-start game-cta', type: 'button', html: ICON_PLAY + '<span>Play the "Go to the IV!" game</span>', onclick: () => { stopPlayer(); st.view = 'trainer'; state.trainer.mode = 'call'; save(); renderProgs(); window.scrollTo(0, 0); } }),
       more(...explain)),
     h('section', { class: 'card' },
       h('h3', {}, 'The shape trick: find any number fast'),

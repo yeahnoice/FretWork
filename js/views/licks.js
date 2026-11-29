@@ -1,6 +1,6 @@
 // Exercises tab: scale exercises built from the chosen scale and position (in the app's key),
 // plus "My licks" that you type in yourself (kept only on this phone).
-import { KEYS, SCALES, OPEN, spell, intervalOf, positions } from '../theory.js';
+import { KEYS, SCALES, OPEN, spell, intervalOf, shapes } from '../theory.js';
 import { drawFretboard } from '../fretboard.js';
 import { audio, playNote, click, Scheduler, atTime } from '../audio.js';
 import { chordLoop } from '../progressions.js';
@@ -29,12 +29,15 @@ function parsedOf(lick) {
 // The scale and position the exercises use: shared with the Scales tab.
 function exerciseContext() {
   const sc = SCALES[state.scales.type] || SCALES.minorPent;
-  const pos = positions(state.key, sc);
+  const pos = shapes(state.key, sc); // positions, then diagonal patterns
+  const nPos = pos.filter((x) => !x.diagonal).length;
   let p = state.scales.pos || 1;
-  if (p > pos.length) p = 1;
+  if (p < 1 || p > pos.length) p = 1;
   const sp = spell(state.key, sc.intervals, sc.steps);
+  const label = (i) => (pos[i].diagonal ? `Diagonal ${i - nPos + 1}` : `Pos ${i + 1}`);
   return {
-    sc, pos, p, scaleName: `${sp.root} ${sc.name.toLowerCase()}`,
+    sc, pos, p, label, scaleName: `${sp.root} ${sc.name.toLowerCase()}`,
+    posName: pos[p - 1].diagonal ? `diagonal ${p - nPos}` : `position ${p}`,
     N: pos[p - 1].notes, next: pos[p % pos.length].notes,
   };
 }
@@ -45,7 +48,7 @@ function openItem(id) {
     const c = exerciseContext();
     return buildExercise(ex, {
       N: c.N, next: c.next, rootPc: state.key, intervals: c.sc.intervals, steps: c.sc.steps,
-      key: state.key, scaleName: c.scaleName, posN: c.p, seed: Date.now() % 2147483646 + 1,
+      key: state.key, scaleName: c.scaleName, posName: c.posName, seed: Date.now() % 2147483646 + 1,
     });
   }
   if (id && id.startsWith('drill-')) { const d = DRILLS.find((x) => 'drill-' + x.id === id); return d ? buildDrill(d, state.key, state.licks.drillSub || 'triplet') : null; }
@@ -67,7 +70,7 @@ export function renderLicks() {
   const posChips = h('div', { class: 'chips' }, c.pos.map((p, i) => h('button', {
     class: 'chip' + (c.p === i + 1 ? ' active' : ''), type: 'button',
     onclick: () => { state.scales.pos = i + 1; save(); renderLicks(); },
-  }, `Pos ${i + 1}`, h('small', {}, `fr ${p.minF}–${p.maxF}`))));
+  }, c.label(i), h('small', {}, `fr ${p.minF}–${p.maxF}`))));
   const mine = st.custom || [];
   const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { stopPlayer(); st.adding = true; save(); renderLicks(); window.scrollTo(0, 0); } }, '+ Add a lick');
   fill(v, 
@@ -77,7 +80,7 @@ export function renderLicks() {
       h('h3', {}, 'Scale drills'),
       h('div', { class: 'lick-list' }, DRILLS.map((d) => item({ id: 'drill-' + d.id, name: `${keyLabel()} ${d.name.toLowerCase()}` }, null)))),
     ...EX_GROUPS.map((g) => h('section', { class: 'card' },
-      h('h3', {}, `${g} · ${c.scaleName}, position ${c.p}`),
+      h('h3', {}, `${g} · ${c.scaleName}, ${c.posName}`),
       h('div', { class: 'lick-list' }, EXERCISES.filter((e) => e.group === g).map((e) => item({ id: 'ex-' + e.id, name: e.name }, e.short || null))))),
     h('section', { class: 'card' },
       h('div', { class: 'row spread' }, h('h3', { style: 'margin:0' }, MINE), addBtn),
@@ -85,7 +88,7 @@ export function renderLicks() {
         ? h('div', { class: 'lick-list', style: 'margin-top:10px' }, mine.map((l) => item(l, `Written in ${KEYS[l.key].label} · plays in ${keyLabel()}`)))
         : h('p', { class: 'muted', style: 'margin-top:8px' }, 'Your own licks go here. Tap "+ Add a lick" and type or paste the tab. They are saved only on this phone and move to whatever key you choose.')),
   );
-  setSource({ title: 'Exercises', sub: `${c.scaleName} · position ${c.p}` });
+  setSource({ title: 'Exercises', sub: `${c.scaleName} · ${c.posName}` });
 }
 function item(l, meta) {
   const st = state.licks;

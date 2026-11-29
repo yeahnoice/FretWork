@@ -254,3 +254,83 @@ export function intervalOf(midi, rootPc) {
 }
 
 export function midiToFreq(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+
+/* ---------- Diagonal patterns ----------
+   A diagonal climbs the neck as it crosses the strings: it starts on a low root and ends
+   on a root two or three octaves higher, further up the neck. Great for soloing, because
+   it links the positions instead of keeping you in one box. Shifts are made with slides. */
+const MAX_FRET = 20;
+function diagonalPath(midis, sStart, sEnd, fStart, fEnd) {
+  const N = midis.length, K = sEnd - sStart + 1;
+  if (N < K) return null;
+  const target = (m) => fStart + ((fEnd - fStart) * m) / (N - 1);
+  const segCost = (s, i, j) => {
+    let cost = 0, lo = 99, hi = -1;
+    for (let m = i; m <= j; m++) {
+      const f = midis[m] - OPEN[s];
+      if (f < 0 || f > MAX_FRET) return Infinity;
+      lo = Math.min(lo, f); hi = Math.max(hi, f);
+      cost += Math.abs(f - target(m));
+    }
+    const count = j - i + 1;
+    if (hi - lo > 6 || count > 5) return Infinity;
+    return cost + (count > 4 ? 4 : 0) + (hi - lo) * 0.3 + (hi - lo > 5 ? 3 : 0);
+  };
+  // best[k][j]: cheapest way to place notes 0..j on the first k+1 strings.
+  const best = Array.from({ length: K }, () => new Array(N).fill(Infinity));
+  const from = Array.from({ length: K }, () => new Array(N).fill(-1));
+  for (let j = 0; j < N; j++) best[0][j] = segCost(sStart, 0, j);
+  for (let k = 1; k < K; k++) {
+    for (let j = k; j < N; j++) {
+      for (let i = k; i <= j; i++) {
+        const c = best[k - 1][i - 1] + segCost(sStart + k, i, j);
+        if (c < best[k][j]) { best[k][j] = c; from[k][j] = i; }
+      }
+    }
+  }
+  if (!Number.isFinite(best[K - 1][N - 1])) return null;
+  const notes = new Array(N);
+  let j = N - 1;
+  for (let k = K - 1; k >= 0; k--) {
+    const i = k === 0 ? 0 : from[k][j];
+    for (let m = i; m <= j; m++) notes[m] = { s: sStart + k, f: midis[m] - OPEN[sStart + k], midi: midis[m] };
+    j = i - 1;
+  }
+  return { notes, cost: best[K - 1][N - 1] / N };
+}
+
+/** Up to two diagonal patterns for a scale: one starting on the low E string, one on the A string. */
+export function diagonals(rootPc, scale) {
+  const pcs = new Set(scale.intervals.map((i) => (rootPc + i) % 12));
+  const rootsOn = (s) => {
+    const out = [];
+    for (let f = 0; f <= MAX_FRET; f++) if ((OPEN[s] + f) % 12 === rootPc) out.push({ s, f, midi: OPEN[s] + f });
+    return out;
+  };
+  const ends = [...rootsOn(4), ...rootsOn(5)];
+  const found = [];
+  [0, 1].forEach((sStart) => {
+    let pick = null;
+    rootsOn(sStart).forEach((a) => ends.forEach((b) => {
+      const span = b.midi - a.midi;
+      if (span !== 24 && span !== 36) return;
+      if (b.f - a.f < 7) return; // it has to climb the neck to be a diagonal
+      const midis = [];
+      for (let m = a.midi; m <= b.midi; m++) if (pcs.has(m % 12)) midis.push(m);
+      const path = diagonalPath(midis, sStart, b.s, a.f, b.f);
+      if (!path) return;
+      const score = path.cost - (span === 36 ? 1.5 : 0) + (a.f === 0 ? 0.8 : 0) + Math.max(0, b.f - 17) * 0.4;
+      if (!pick || score < pick.score) pick = { score, notes: path.notes };
+    }));
+    if (pick) {
+      const frets = pick.notes.map((n) => n.f);
+      found.push({ diagonal: true, notes: pick.notes, minF: Math.min(...frets), maxF: Math.max(...frets) });
+    }
+  });
+  return found;
+}
+
+/** Positions followed by diagonal patterns: the shapes you can pick for a scale. */
+export function shapes(rootPc, scale) {
+  return [...positions(rootPc, scale), ...diagonals(rootPc, scale)];
+}

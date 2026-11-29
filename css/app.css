@@ -442,3 +442,4 @@ details.plain > summary { cursor: pointer; font-weight: 650; padding: 6px 0; }
   background: var(--bg);
 }
 @media (orientation: landscape) and (max-height: 520px) { .sub-control { bottom: calc(var(--player-h) + 6px); } }
+.game-cta { margin: 6px 0 4px; }

@@ -1,6 +1,6 @@
 // Scales and Modes screens, plus the neck explorer they share.
 import {
-  SCALES, MODES, OPEN, INTERVAL_LABELS, positions, wholeNeck, spell, nameIn, intervalOf,
+  SCALES, MODES, OPEN, INTERVAL_LABELS, shapes, wholeNeck, spell, nameIn, intervalOf,
   diatonicChord, parentMajorPc, formula,
 } from '../theory.js';
 import { drawFretboard } from '../fretboard.js';
@@ -17,8 +17,10 @@ import { fill, add } from '../core.js';
 // cfg: { rootPc, scale (intervals, nps, extra?), charInterval, st (state slot), name, sp }
 function neckExplorer(host, cfg) {
   const { rootPc, scale, st } = cfg;
-  const pos = positions(rootPc, scale);
+  const pos = shapes(rootPc, scale); // positions first, then diagonal patterns
+  const nPos = pos.filter((p) => !p.diagonal).length;
   if (st.pos > pos.length) st.pos = 0;
+  const shapeName = (i) => (pos[i].diagonal ? `Diagonal ${i - nPos + 1}` : `Position ${i + 1}`);
 
   const chipRow = h('div', { class: 'chips', role: 'tablist', 'aria-label': 'Positions' });
   const neck = h('div', { class: 'neck-wrap' });
@@ -32,14 +34,14 @@ function neckExplorer(host, cfg) {
     if (scale.extra != null && iv === scale.extra) return 'blue';
     return 'in';
   };
-  const posLabel = () => (st.pos === 0 ? 'Whole neck · one octave' : `Position ${st.pos} · up and back down`);
+  const posLabel = () => (st.pos === 0 ? 'Whole neck · one octave' : `${shapeName(st.pos - 1)} · up and back down`);
 
   function draw() {
     chipRow.replaceChildren(
       ...pos.map((p, i) => h('button', {
         class: 'chip' + (st.pos === i + 1 ? ' active' : ''), type: 'button',
         onclick: () => { stopPlayer(); st.pos = i + 1; save(); draw(); },
-      }, `Pos ${i + 1}`, h('small', {}, `fr ${p.minF}–${p.maxF}`))),
+      }, p.diagonal ? `Diagonal ${i - nPos + 1}` : `Pos ${i + 1}`, h('small', {}, `fr ${p.minF}–${p.maxF}`))),
       h('button', { class: 'chip' + (st.pos === 0 ? ' active' : ''), type: 'button', onclick: () => { stopPlayer(); st.pos = 0; save(); draw(); } }, 'Whole neck'),
     );
     restToggle.hidden = st.pos === 0;
@@ -64,7 +66,7 @@ function neckExplorer(host, cfg) {
         if (from <= 1) from = 0;
       }
     }
-    const fit = !vertical && st.pos > 0 && !st.showRest;
+    const fit = !vertical && st.pos > 0 && !st.showRest && pos[st.pos - 1].maxF - pos[st.pos - 1].minF <= 8;
     neck.classList.toggle('fit', fit);
     notes.forEach((n) => { n.label = labelFor(n.midi, rootPc, cfg.sp); });
     board = drawFretboard(neck, notes, {
@@ -99,7 +101,10 @@ function neckExplorer(host, cfg) {
     const sched = new Scheduler(() => 60 / st.bpm / 2, (time, i) => {
       if (i >= seq.length) { timers.push(atTime(time, () => stopPlayer())); return false; }
       const n = seq[i];
-      playNote(n.midi, { when: time, string: n.s, length: 0.9 });
+      // Diagonals shift position with a slide along the string.
+      const prev = seq[i - 1];
+      const slideFrom = prev && prev.s === n.s && Math.abs(prev.f - n.f) >= 3 ? prev.midi : undefined;
+      playNote(n.midi, { when: time, string: n.s, length: 0.9, slideFrom });
       timers.push(atTime(time, () => { board.clear(); board.highlight(n.s, n.f, true); }));
       return true;
     });
@@ -190,6 +195,7 @@ export function renderScales() {
       notePills(key, sc.intervals, { blue: sc.extra, sp }),
       body,
       more(h('p', {}, nps, ' Position 1 starts on the root on the low E string; the others climb the neck from there.'),
+        h('p', {}, h('b', {}, 'Diagonals'), ' climb the neck as they cross the strings, from a low root to a root two or three octaves higher. They join the positions together, so you can travel while you solo instead of staying in one box. Shift position with a slide on the same string (Play does this too).'),
         h('p', { class: 'muted' }, 'Press Play in the bar below to hear the position, and use − and + to change the speed. Turn on the drone to hear every note against the root.'))),
     suitsCard((f) => f.scale === st.type, key, title),
   );
@@ -270,7 +276,8 @@ export function renderModes() {
           h('dt', {}, 'Fits over'), h('dd', {}, mode.fits.map((q) => sp.root + q).join(', ')),
           h('dt', {}, 'The vamp'), h('dd', {}, vampText)),
         chordCharts(vamp.map((c) => ({ ...c, pc: c.rootPc })), 'Show the vamp chords'),
-        h('p', { class: 'muted', style: 'margin-top:10px' }, 'Tip: play the vamp or turn on the drone, then play the mode and land on the purple character note. That note is what makes this mode sound different from its neighbours.'))),
+        h('p', { class: 'muted', style: 'margin-top:10px' }, 'Tip: play the vamp or turn on the drone, then play the mode and land on the purple character note. That note is what makes this mode sound different from its neighbours.'),
+        h('p', { class: 'muted' }, 'The Diagonal patterns climb the neck across the strings, shifting with slides: great for soloing over the vamp.'))),
     suitsCard((f) => f.mode === st.mode, root, title),
   );
   modesExplorer = neckExplorer(body, {

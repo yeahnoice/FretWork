@@ -24,7 +24,8 @@ function chordToneIdx(N, rootPc, intervals) {
 function legatoSeq(seq) {
   return seq.map((n, k) => {
     const p = seq[k - 1];
-    const tech = p && p.s === n.s ? (n.midi > p.midi ? 'h' : 'p') : '';
+    // Big gaps on one string (on a diagonal) are slides, not hammer-ons.
+    const tech = p && p.s === n.s ? (Math.abs(n.f - p.f) >= 3 ? (n.f > p.f ? '/' : '\\') : (n.midi > p.midi ? 'h' : 'p')) : '';
     return tok(n, 1, tech);
   });
 }
@@ -168,12 +169,12 @@ export const EXERCISES = [
 ];
 
 /** Build one exercise as a lick-like object the Licks screen can show and play. */
-export function buildExercise(ex, { N, next, rootPc, intervals, steps, key, scaleName, posN, seed }) {
+export function buildExercise(ex, { N, next, rootPc, intervals, steps, key, scaleName, posName, seed }) {
   let s = seed || 1;
   const rand = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
   const tab = ex.build({ N, next, rootPc, intervals, rand }).join(' ');
   return {
-    id: 'ex-' + ex.id, exercise: true, name: ex.name, style: ex.group, scale: `${scaleName} · position ${posN}`,
+    id: 'ex-' + ex.id, exercise: true, name: ex.name, style: ex.group, scale: `${scaleName} · ${posName}`,
     key, bpm: ex.bpm, tab, tip: ex.tip, intervals, steps,
   };
 }
