@@ -299,7 +299,14 @@ function diagonalPath(midis, sStart, sEnd, fStart, fEnd) {
   return { notes, cost: best[K - 1][N - 1] / N };
 }
 
-/** Up to two diagonal patterns for a scale: one starting on the low E string, one on the A string. */
+/* The diagonal variations every scale gets: where the low root is, and how far it climbs. */
+export const DIAGONAL_TYPES = [
+  { id: 'e2', from: 0, ends: [3, 4], span: 24, short: '6th string', name: '6th string · 2 octaves' },
+  { id: 'a2', from: 1, ends: [4, 5], span: 24, short: '5th string', name: '5th string · 2 octaves' },
+  { id: 'e3', from: 0, ends: [5], span: 36, short: 'Long', name: '6th string · 3 octaves' },
+];
+
+/** The diagonal patterns for a scale, one per type in DIAGONAL_TYPES (when it fits on 20 frets). */
 export function diagonals(rootPc, scale) {
   const pcs = new Set(scale.intervals.map((i) => (rootPc + i) % 12));
   const rootsOn = (s) => {
@@ -307,27 +314,35 @@ export function diagonals(rootPc, scale) {
     for (let f = 0; f <= MAX_FRET; f++) if ((OPEN[s] + f) % 12 === rootPc) out.push({ s, f, midi: OPEN[s] + f });
     return out;
   };
-  const ends = [...rootsOn(4), ...rootsOn(5)];
   const found = [];
-  [0, 1].forEach((sStart) => {
+  DIAGONAL_TYPES.forEach((type) => {
+    const ends = type.ends.flatMap(rootsOn);
     let pick = null;
-    rootsOn(sStart).forEach((a) => ends.forEach((b) => {
-      const span = b.midi - a.midi;
-      if (span !== 24 && span !== 36) return;
-      if (b.f - a.f < 7) return; // it has to climb the neck to be a diagonal
+    rootsOn(type.from).forEach((a) => ends.forEach((b) => {
+      if (b.midi - a.midi !== type.span) return;
+      const climb = b.f - a.f;
+      if (climb < 5) return; // it has to climb the neck to be a diagonal
       const midis = [];
       for (let m = a.midi; m <= b.midi; m++) if (pcs.has(m % 12)) midis.push(m);
-      const path = diagonalPath(midis, sStart, b.s, a.f, b.f);
+      const path = diagonalPath(midis, type.from, b.s, a.f, b.f);
       if (!path) return;
-      const score = path.cost - (span === 36 ? 1.5 : 0) + (a.f === 0 ? 0.8 : 0) + Math.max(0, b.f - 17) * 0.4;
+      const score = path.cost + (climb < 7 ? 1.5 : 0) + (a.f === 0 ? 0.8 : 0) + Math.max(0, b.f - 17) * 0.4;
       if (!pick || score < pick.score) pick = { score, notes: path.notes };
     }));
     if (pick) {
       const frets = pick.notes.map((n) => n.f);
-      found.push({ diagonal: true, notes: pick.notes, minF: Math.min(...frets), maxF: Math.max(...frets) });
+      found.push({
+        diagonal: true, type: type.id, short: type.short, name: type.name, octaves: type.span / 12,
+        notes: pick.notes, minF: Math.min(...frets), maxF: Math.max(...frets),
+      });
     }
   });
   return found;
+}
+
+/** What to call shape i (positions come first, then diagonals). */
+export function shapeLabel(shape, i) {
+  return shape.diagonal ? shape.name : `Position ${i + 1}`;
 }
 
 /** Positions followed by diagonal patterns: the shapes you can pick for a scale. */

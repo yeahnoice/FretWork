@@ -11,7 +11,7 @@ import {
   state, save, $, h, more, toggle, toast, isVertical, labelFor, keyLabel, segmented, isPlaying, ICON_PLAY, ICON_STOP,
   setPlayer, stopPlayer, setSource, logActivity, logView,
 } from '../core.js';
-import { fill, add, fold, foldKeep } from '../core.js';
+import { fill, add, fold, foldKeep, shapePicker } from '../core.js';
 
 const MINE = 'My licks';
 const STATUS = { new: 'Not started', learning: 'Learning', got: 'Got it' };
@@ -30,14 +30,12 @@ function parsedOf(lick) {
 function exerciseContext() {
   const sc = SCALES[state.scales.type] || SCALES.minorPent;
   const pos = shapes(state.key, sc); // positions, then diagonal patterns
-  const nPos = pos.filter((x) => !x.diagonal).length;
   let p = state.scales.pos || 1;
   if (p < 1 || p > pos.length) p = 1;
   const sp = spell(state.key, sc.intervals, sc.steps);
-  const label = (i) => (pos[i].diagonal ? `Diagonal ${i - nPos + 1}` : `Pos ${i + 1}`);
   return {
-    sc, pos, p, label, scaleName: `${sp.root} ${sc.name.toLowerCase()}`,
-    posName: pos[p - 1].diagonal ? `diagonal ${p - nPos}` : `position ${p}`,
+    sc, pos, p, scaleName: `${sp.root} ${sc.name.toLowerCase()}`,
+    posName: pos[p - 1].diagonal ? `the ${pos[p - 1].name} diagonal` : `position ${p}`,
     N: pos[p - 1].notes, next: pos[p % pos.length].notes,
   };
 }
@@ -67,10 +65,7 @@ export function renderLicks() {
     class: 'chip' + (state.scales.type === id ? ' active' : ''), type: 'button',
     onclick: () => { state.scales.type = id; state.scales.pos = 1; save(); renderLicks(); },
   }, s.name)));
-  const posChips = h('div', { class: 'chips' }, c.pos.map((p, i) => h('button', {
-    class: 'chip' + (c.p === i + 1 ? ' active' : ''), type: 'button',
-    onclick: () => { state.scales.pos = i + 1; save(); renderLicks(); },
-  }, c.label(i), h('small', {}, `fr ${p.minF}–${p.maxF}`))));
+  const posChips = shapePicker(c.pos, c.p, (n) => { state.scales.pos = n; save(); renderLicks(); });
   const mine = st.custom || [];
   const addBtn = h('button', { class: 'btn small', type: 'button', onclick: () => { stopPlayer(); st.adding = true; save(); renderLicks(); window.scrollTo(0, 0); } }, '+ Add a lick');
   fill(v,

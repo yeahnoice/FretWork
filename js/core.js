@@ -100,6 +100,23 @@ export function segmented(options, value, onChange, label, full) {
 export function more(...kids) {
   return h('details', { class: 'more' }, h('summary', {}, 'More'), h('div', {}, ...kids));
 }
+/** Shape picker in two rows: Box (positions, plus Whole neck if asked) and Diagonal.
+    current: 1-based shape number, 0 = whole neck. pick(n) is called with the same numbering. */
+export function shapePicker(shapes, current, pick, { wholeNeck = false } = {}) {
+  const chip = (n, label, sub) => h('button', {
+    class: 'chip' + (current === n ? ' active' : ''), type: 'button', 'aria-pressed': String(current === n),
+    onclick: () => pick(n),
+  }, label, sub ? h('small', {}, sub) : null);
+  const boxes = [], diags = [];
+  shapes.forEach((p, i) => {
+    if (p.diagonal) diags.push(chip(i + 1, p.short, `${p.octaves} oct · fr ${p.minF}–${p.maxF}`));
+    else boxes.push(chip(i + 1, `Pos ${i + 1}`, `fr ${p.minF}–${p.maxF}`));
+  });
+  if (wholeNeck) boxes.push(chip(0, 'Whole neck'));
+  const row = (label, kids) => (kids.length ? h('div', { class: 'pick-row' },
+    h('span', { class: 'pick-label' }, label), h('div', { class: 'chips', role: 'group', 'aria-label': label + ' shapes' }, kids)) : null);
+  return h('div', { class: 'shape-pick' }, row('Box', boxes), row('Diagonal', diags));
+}
 export function toggle(obj, key, label, after) {
   const box = h('input', { type: 'checkbox' });
   box.checked = !!obj[key];
